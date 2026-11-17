@@ -121,6 +121,18 @@ Variáveis de ambiente opcionais:
 
 **Observação:** no momento apenas ZAP Imóveis e QuintoAndar estão ativos; o endpoint do VivaReal deixou de responder.
 
+### Filtro por trajeto de ônibus
+
+O dashboard inclui um filtro **Trajeto de ônibus** para o ponto **Av. Cristóvão Colombo, 1249**. Ele lista as 9 linhas que param nesse ponto (6102, 617, 620, 6372, 671, 6712, T5, T51 e T52), desenha os trajetos no mapa e permite mostrar apenas imóveis a até **100, 200, 300 ou 500 m** do trajeto das linhas selecionadas.
+
+Os dados de linhas e itinerários vêm do **GTFS da EPTC** (Dados Abertos POA) e ficam em `data/bus_routes.json`. Para regenerar:
+
+```sh
+python build_bus_routes.py
+```
+
+O script baixa o GTFS (ou usa `--gtfs caminho.zip`), encontra as paradas próximas ao ponto, extrai os trajetos das linhas que passam ali e simplifica as geometrias.
+
 # License
 
 Distributed under the GNU License. See LICENSE for more information.

@@ -15,6 +15,7 @@ from flask import Flask, Response, abort, jsonify, render_template, request
 from pymongo import MongoClient
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+BUS_ROUTES_FILE = BASE_DIR / 'data' / 'bus_routes.json'
 
 CITY = os.environ.get('CRAWLER_CITY', 'Porto Alegre')
 CITY_CENTER = [float(os.environ.get('CRAWLER_LAT', '-30.0346')),
@@ -289,6 +290,13 @@ def crawl_snapshot():
 
 
 # ------------------------------------------------------------------- routes ---
+def load_bus_routes():
+    try:
+        return json.loads(BUS_ROUTES_FILE.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {'stop': None, 'routes': [], 'source': None}
+
+
 @app.route('/')
 def index():
     listings = load_listings()
@@ -300,6 +308,7 @@ def index():
         city=CITY,
         city_center=CITY_CENTER,
         newest=newest,
+        bus_routes=load_bus_routes(),
     )
 
 

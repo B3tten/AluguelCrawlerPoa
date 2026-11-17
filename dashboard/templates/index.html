@@ -84,6 +84,53 @@
   }
   .status-bar.error { color: #b42318; }
 
+  .bus-bar {
+    max-width: 1360px; margin: 12px auto 0; padding: 0 28px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  }
+  .bus-bar[hidden] { display: none; }
+  .bus-title { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .bus-title .bus-icon { font-size: 15px; }
+  .bus-stop { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+  .bus-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .bus-chip {
+    border: 1px solid var(--line); background: #fff; color: #475467;
+    border-radius: 999px; padding: 5px 10px; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: .15s;
+  }
+  .bus-chip .line-dot { width: 8px; height: 8px; border-radius: 50%; background: #0f766e; }
+  .bus-chip:hover { border-color: #94a3b8; }
+  .bus-chip.active { background: #0f766e; border-color: #0f766e; color: #fff; }
+  .bus-chip.active .line-dot { background: #fff; }
+  .bus-chip.all { border-style: dashed; }
+  .bus-chip.all.active { border-style: solid; background: var(--ink); border-color: var(--ink); color: #fff; }
+  .bus-only, .bus-show {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; color: #344054; cursor: pointer; user-select: none;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px;
+  }
+  .bus-only input, .bus-show input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+  .bus-only.on { border-color: var(--accent); background: #f0fdfa; font-weight: 700; }
+  .bus-radius { padding: 7px 8px; font-size: 12px; }
+  .bus-hint { font-size: 11.5px; color: var(--muted); }
+  .bus-line {
+    display: inline-flex; align-items: center; gap: 5px; margin-top: 6px;
+    font-size: 11.5px; font-weight: 700; color: #0f766e;
+    background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 999px; padding: 2px 8px;
+  }
+  .bus-line .line-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .bus-stop-marker { background: transparent; border: 0; }
+  .bus-stop-pin {
+    width: 30px; height: 30px; border-radius: 50%; background: #0f766e; color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 15px;
+    border: 2px solid #fff; box-shadow: 0 2px 8px rgba(16, 24, 40, .35);
+  }
+  @media (max-width: 620px) {
+    .bus-bar { padding: 0 16px; }
+    .bus-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+    .bus-chip { white-space: nowrap; }
+  }
+
   main { max-width: 1360px; margin: 0 auto; padding: 18px 28px 60px; }
   .board { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; align-items: start; }
   @media (max-width: 1040px) { .board { grid-template-columns: 1fr; } }
@@ -272,6 +319,22 @@
 </div>
 <div class="status-bar" id="crawl-status" hidden></div>
 
+<div class="bus-bar" id="bus-bar" hidden>
+  <span class="bus-title"><span class="bus-icon">🚌</span> Trajeto de ônibus <span class="bus-stop" id="bus-stop-label"></span></span>
+  <div class="bus-chips" id="bus-chips"></div>
+  <label class="bus-only" id="bus-only-label" title="Mostrar apenas imóveis perto do trajeto das linhas selecionadas">
+    <input type="checkbox" id="bus-only"> Só imóveis no trajeto
+  </label>
+  <select id="bus-radius" class="bus-radius" title="Distância máxima do imóvel até o trajeto">
+    <option value="100">até 100 m</option>
+    <option value="200" selected>até 200 m</option>
+    <option value="300">até 300 m</option>
+    <option value="500">até 500 m</option>
+  </select>
+  <label class="bus-show"><input type="checkbox" id="bus-show"> Mostrar no mapa</label>
+  <span class="bus-hint" id="bus-hint"></span>
+</div>
+
 <main>
   <div class="board">
     <div class="map-wrap" id="map-wrap">
@@ -315,14 +378,24 @@
   const LISTINGS = {{ listings|tojson }};
   const CITY_CENTER = {{ city_center|tojson }};
   const NEWEST = {{ newest|tojson }};
+  const BUS = {{ bus_routes|tojson }};
+  const BUS_ROUTES = (BUS && BUS.routes) || [];
+  const BUS_STOP = (BUS && BUS.stop) || null;
   const SOURCE_COLORS = { zap: '#2563eb', quinto_andar: '#db2777', viva_real: '#7c3aed' };
+  const BUS_COLORS = ['#0f766e', '#2563eb', '#db2777', '#7c3aed', '#ea580c', '#0891b2', '#65a30d', '#b45309', '#be123c', '#4338ca', '#c2410c', '#047857'];
 
   const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
   const totals = LISTINGS.map(l => totalOf(l)).filter(v => v != null && v > 0);
   const maxTotal = totals.length ? Math.max(...totals) : 0;
 
-  const state = { q: '', source: '', bedrooms: '', maxPrice: maxTotal, sort: 'price-asc', bounds: null };
+  const state = {
+    q: '', source: '', bedrooms: '', maxPrice: maxTotal, sort: 'price-asc', bounds: null,
+    busLines: new Set(BUS_ROUTES.map(route => route.id)),
+    busOnly: false,
+    busRadius: 200,
+    busShow: false,
+  };
 
   document.getElementById('max-price').max = Math.ceil(maxTotal / 100) * 100;
   document.getElementById('max-price').value = Math.ceil(maxTotal / 100) * 100;
@@ -359,6 +432,184 @@
   let selectedKey = null;
   let selectionHalo = null;
 
+  // ------------------------------------------------------------ bus routes ----
+  const DEG = Math.PI / 180;
+  const BUS_ORIGIN = BUS_STOP ? [BUS_STOP.lat, BUS_STOP.lng] : CITY_CENTER;
+  const M_PER_DEG_LAT = 110574;
+  const M_PER_DEG_LNG = 111320 * Math.cos(BUS_ORIGIN[0] * DEG);
+  const projectBus = (lat, lng) => [
+    (lng - BUS_ORIGIN[1]) * M_PER_DEG_LNG,
+    (lat - BUS_ORIGIN[0]) * M_PER_DEG_LAT,
+  ];
+  const BUS_PROJ = new Map(BUS_ROUTES.map(route => [
+    route.id,
+    route.directions.map(dir => dir.points.map(([lat, lng]) => projectBus(lat, lng))),
+  ]));
+  const busCache = new Map();
+
+  function busRouteColor(id) {
+    const index = BUS_ROUTES.findIndex(route => route.id === id);
+    return BUS_COLORS[(index < 0 ? 0 : index) % BUS_COLORS.length];
+  }
+
+  function segDistance(p, a, b) {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    if (dx === 0 && dy === 0) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+    let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy);
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+  }
+
+  function busDistances(listing) {
+    const key = `${listing.source}:${listing.code}`;
+    if (busCache.has(key)) return busCache.get(key);
+
+    const distances = [];
+    if (listing.lat != null && listing.lng != null) {
+      const point = projectBus(listing.lat, listing.lng);
+      BUS_ROUTES.forEach(route => {
+        let best = Infinity;
+        (BUS_PROJ.get(route.id) || []).forEach(poly => {
+          for (let i = 0; i < poly.length - 1; i += 1) {
+            const dist = segDistance(point, poly[i], poly[i + 1]);
+            if (dist < best) best = dist;
+            if (best < 1) break;
+          }
+        });
+        distances.push({ id: route.id, meters: best });
+      });
+    }
+    busCache.set(key, distances);
+    return distances;
+  }
+
+  function nearestBus(listing) {
+    if (!state.busOnly || listing.lat == null || listing.lng == null) return null;
+    let best = null;
+    busDistances(listing).forEach(item => {
+      if (!state.busLines.has(item.id) || !Number.isFinite(item.meters)) return;
+      if (!best || item.meters < best.meters) best = item;
+    });
+    return best && best.meters <= state.busRadius ? best : null;
+  }
+
+  let busLayer = L.layerGroup().addTo(map);
+
+  function busStopIcon() {
+    return L.divIcon({
+      html: '<div class="bus-stop-pin">🚌</div>',
+      className: 'bus-stop-marker',
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
+      popupAnchor: [0, -16],
+    });
+  }
+
+  function drawBusLayer() {
+    busLayer.clearLayers();
+    if (!BUS_ROUTES.length) return;
+
+    if (state.busShow) {
+      BUS_ROUTES.filter(route => state.busLines.has(route.id)).forEach(route => {
+        const color = busRouteColor(route.id);
+        route.directions.forEach(direction => {
+          L.polyline(direction.points, { color, weight: 4, opacity: 0.62, lineJoin: 'round' })
+            .bindTooltip(`${route.short} · ${route.long}`, { sticky: true })
+            .addTo(busLayer);
+        });
+      });
+    }
+
+    if ((state.busShow || state.busOnly) && BUS_STOP) {
+      const lines = BUS_ROUTES.map(route => route.short).join(' · ');
+      L.marker([BUS_STOP.lat, BUS_STOP.lng], { icon: busStopIcon(), zIndexOffset: 800 })
+        .bindPopup(`<div class="map-popup">
+          <b>🚌 ${esc(BUS_STOP.address || BUS_STOP.name)}</b>
+          <div style="color:#667085">${esc(BUS_STOP.name)}</div>
+          <div style="color:#667085">${esc(lines)}</div>
+          <a href="https://www.google.com/maps/search/?api=1&query=${BUS_STOP.lat},${BUS_STOP.lng}" target="_blank" rel="noopener">Abrir no Google Maps ↗</a>
+        </div>`)
+        .addTo(busLayer);
+    }
+  }
+
+  function updateBusHint() {
+    const hint = document.getElementById('bus-hint');
+    if (!hint) return;
+    hint.textContent = `${state.busLines.size} de ${BUS_ROUTES.length} linhas · raio ${state.busRadius} m`;
+  }
+
+  function renderBusChips() {
+    const chips = document.getElementById('bus-chips');
+    if (!chips) return;
+    const allOn = BUS_ROUTES.every(route => state.busLines.has(route.id));
+    chips.innerHTML = [
+      `<button type="button" class="bus-chip all${allOn ? ' active' : ''}" data-all="1" title="Selecionar ou limpar todas as linhas">Todas</button>`,
+      ...BUS_ROUTES.map(route => `<button type="button" class="bus-chip${state.busLines.has(route.id) ? ' active' : ''}"
+        data-id="${esc(route.id)}" title="${esc(route.long)}">
+        <i class="line-dot" style="background:${busRouteColor(route.id)}"></i>${esc(route.short)}</button>`),
+    ].join('');
+    updateBusHint();
+  }
+
+  function initBusFilter() {
+    if (!BUS_ROUTES.length) return;
+
+    document.getElementById('bus-bar').hidden = false;
+    const label = document.getElementById('bus-stop-label');
+    if (BUS_STOP) {
+      const total = BUS_ROUTES.length;
+      const title = BUS_STOP.address || BUS_STOP.name;
+      label.textContent = `· ${title} · ${total} linha${total > 1 ? 's' : ''}`;
+    }
+    renderBusChips();
+    drawBusLayer();
+
+    document.getElementById('bus-chips').addEventListener('click', event => {
+      const chip = event.target.closest('.bus-chip');
+      if (!chip) return;
+      if (chip.dataset.all) {
+        const allOn = BUS_ROUTES.every(route => state.busLines.has(route.id));
+        state.busLines = new Set(allOn ? [] : BUS_ROUTES.map(route => route.id));
+      } else if (state.busLines.has(chip.dataset.id)) {
+        state.busLines.delete(chip.dataset.id);
+      } else {
+        state.busLines.add(chip.dataset.id);
+      }
+      renderBusChips();
+      drawBusLayer();
+      if (state.busOnly) render({ fit: false });
+    });
+
+    const busOnlyInput = document.getElementById('bus-only');
+    busOnlyInput.addEventListener('change', () => {
+      state.busOnly = busOnlyInput.checked;
+      document.getElementById('bus-only-label').classList.toggle('on', state.busOnly);
+      if (state.busOnly) {
+        state.busShow = true;
+        document.getElementById('bus-show').checked = true;
+        drawBusLayer();
+      }
+      render();
+    });
+
+    document.getElementById('bus-radius').addEventListener('change', event => {
+      state.busRadius = Number(event.target.value);
+      updateBusHint();
+      if (state.busOnly) render({ fit: false });
+    });
+
+    document.getElementById('bus-show').addEventListener('change', event => {
+      state.busShow = event.target.checked;
+      drawBusLayer();
+    });
+
+    window.rentBus = { state, routes: BUS_ROUTES, stop: BUS_STOP, distances: busDistances, draw: drawBusLayer };
+  }
+
+  initBusFilter();
+
   function totalOf(l) {
     if (l.total != null) return l.total;
     const parts = [l.rent, l.condo, l.iptu].filter(v => v != null);
@@ -384,6 +635,11 @@
         if (l.lat == null || l.lng == null) return false;
         if (!state.bounds.contains(L.latLng(l.lat, l.lng))) return false;
       }
+      if (state.busOnly) {
+        if (l.lat == null || l.lng == null) return false;
+        const near = nearestBus(l);
+        if (!near) return false;
+      }
       if (q) {
         const haystack = [l.title, l.neighbourhood, l.street, l.city, l.code, l.zone, l.description]
           .filter(Boolean).join(' ').toLowerCase();
@@ -399,6 +655,16 @@
       return String(b.scrapped_at || '').localeCompare(String(a.scrapped_at || ''));
     });
     return list;
+  }
+
+  function busBadge(l) {
+    const near = nearestBus(l);
+    if (!near) return '';
+    const route = BUS_ROUTES.find(item => item.id === near.id);
+    if (!route) return '';
+    return `<span class="bus-line" title="Distância até o trajeto da linha ${esc(route.short)}">
+      <i class="line-dot" style="background:${busRouteColor(route.id)}"></i>🚌 ${esc(route.short)} · ${Math.round(near.meters)} m
+    </span>`;
   }
 
   function card(l) {
@@ -444,6 +710,7 @@
           <h3>${esc(l.title || 'Imóvel para alugar')}</h3>
           <div class="addr">${esc(addressLine || 'Endereço não informado')}</div>
           <div class="facts">${facts}</div>
+          ${busBadge(l)}
           <div class="card-footer">
             <a href="${esc(l.url || '#')}" target="_blank" rel="noopener">Ver no portal ↗</a>
             <div class="cf-right">

@@ -1,0 +1,22 @@
+{
+  "api": {
+    "url": "https://guarida.com.br/api/busca",
+    "referer": "https://guarida.com.br/busca/alugar/residencial+comercial/porto-alegre-rs",
+    "body": {
+      "localizacao": "porto-alegre-rs",
+      "negocio": "alugar",
+      "finalidades": "residencial+comercial",
+      "ordenacao": "mais-relevantes",
+      "latitude": "0",
+      "longitude": "0",
+      "pagina": "1",
+      "cidade": "porto-alegre-rs",
+      "neLat": -29.77091159413047,
+      "neLng": -51.04191875,
+      "swLat": -30.29758864529685,
+      "swLng": -51.39348125,
+      "filtros": false
+    }
+  },
+  "max_pages": 4
+}

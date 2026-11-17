@@ -221,6 +221,12 @@
   .badge-source.zap { background: rgba(37, 99, 235, .92); }
   .badge-source.quinto_andar { background: rgba(219, 39, 119, .92); }
   .badge-source.viva_real { background: rgba(124, 58, 237, .92); }
+  .badge-source.guarida { background: rgba(15, 118, 110, .92); }
+  .badge-source.auxiliadora { background: rgba(180, 83, 9, .92); }
+  .badge-source.creditoreal { background: rgba(3, 105, 161, .92); }
+  .badge-source.loft { background: rgba(194, 65, 12, .92); }
+  .badge-source.bridge { background: rgba(51, 65, 85, .92); }
+  .badge-source.luagge { background: rgba(21, 128, 61, .92); }
   .photo-count {
     position: absolute; bottom: 10px; right: 10px; background: rgba(16, 24, 40, .72); color: #fff;
     font-size: 11px; padding: 4px 8px; border-radius: 999px;
@@ -279,7 +285,7 @@
   <div class="header-inner">
     <div>
       <h1>RentCrawler · Aluguéis em {{ city }}</h1>
-      <p class="subtitle">Dados coletados por ZAP Imóveis e QuintoAndar · atualizado a cada execução dos crawlers</p>
+      <p class="subtitle">Dados coletados de 9 portais · atualizado a cada execução dos crawlers</p>
     </div>
     <div class="header-stats">
       <div class="stat"><b id="stat-total">0</b><span>imóveis</span></div>
@@ -348,11 +354,7 @@
         <span id="area-chip-label"></span>
         <button id="area-clear" title="Limpar filtro de área">✕</button>
       </div>
-      <div class="map-legend">
-        <span><i class="dot" style="background:#2563eb"></i>ZAP Imóveis</span>
-        <span><i class="dot" style="background:#db2777"></i>QuintoAndar</span>
-        <span class="map-hint">Scroll para zoom · arraste para mover</span>
-      </div>
+      <div class="map-legend" id="map-legend"></div>
     </div>
     <div>
       <p class="count-line"><span id="count">0</span> imóveis exibidos</p>
@@ -381,7 +383,19 @@
   const BUS = {{ bus_routes|tojson }};
   const BUS_ROUTES = (BUS && BUS.routes) || [];
   const BUS_STOP = (BUS && BUS.stop) || null;
-  const SOURCE_COLORS = { zap: '#2563eb', quinto_andar: '#db2777', viva_real: '#7c3aed' };
+  const SOURCE_COLORS = {
+    zap: '#2563eb', quinto_andar: '#db2777', viva_real: '#7c3aed',
+    guarida: '#0f766e', auxiliadora: '#b45309', creditoreal: '#0369a1',
+    loft: '#c2410c', bridge: '#334155', luagge: '#15803d',
+  };
+  const SOURCE_LABELS = {
+    zap: 'ZAP Imóveis', quinto_andar: 'QuintoAndar', viva_real: 'VivaReal',
+    guarida: 'Guarida', auxiliadora: 'Auxiliadora', creditoreal: 'Crédito Real',
+    loft: 'Loft', bridge: 'Bridge', luagge: 'Luagge',
+  };
+  document.getElementById('map-legend').innerHTML = Object.entries(SOURCE_LABELS)
+    .map(([id, label]) => `<span><i class="dot" style="background:${SOURCE_COLORS[id]}"></i>${label}</span>`)
+    .join('') + '<span class="map-hint">Scroll para zoom · arraste para mover</span>';
   const BUS_COLORS = ['#0f766e', '#2563eb', '#db2777', '#7c3aed', '#ea580c', '#0891b2', '#65a30d', '#b45309', '#be123c', '#4338ca', '#c2410c', '#047857'];
 
   const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });

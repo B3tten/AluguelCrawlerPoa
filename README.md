@@ -9,6 +9,12 @@ O projeto visa agregar as informações disponíveis em sites de aluguel em um �
 - [VivaReal](https://vivareal.com.br/)
 - [ZAP Imóveis](https://www.zapimoveis.com.br/)
 - [QuintoAndar](https://www.quintoandar.com.br/)
+- [Guarida Imóveis](https://guarida.com.br/)
+- [Auxiliadora Predial](https://www.auxiliadorapredial.com.br/)
+- [Crédito Real](https://www.creditoreal.com.br/)
+- [Loft](https://loft.com.br/)
+- [Bridge Imóveis](https://www.bridgeimoveis.com.br/)
+- [Luagge Imóveis](https://luagge.com.br/)
 
 ## Requisitos
 
@@ -88,8 +94,23 @@ Após essa configuração os seguintes endpoints estarão disponíveis:
 ## Rodar
 
 ```
+python run_spider zap
+python run_spider qa
 python run_spider vr
+python run_spider guarida
+python run_spider auxiliadora
+python run_spider creditoreal
+python run_spider loft
+python run_spider bridge
+python run_spider luagge
 ```
+
+Cada comando envia o JSON correspondente de `data/` para a chave `start_urls` do spider no Redis. Os arquivos usam dois formatos:
+
+- **`start_urls` + `max_pages`**: o spider pagina as URLs de busca (VivaReal, Auxiliadora, Loft, Bridge, Luagge). `detail_limit` limita quantas páginas de detalhe são abertas apenas para obter coordenadas (VivaReal usa 45).
+- **`api`**: o spider envia um `POST`/`GET` para o endpoint interno do site (Guarida). O bloco `api` aceita `url`, `referer`, `body` e `headers`.
+
+VivaReal e Crédito Real estão atrás de WAFs que rejeitam o fingerprint TLS do Scrapy (403/429). Por isso esses dois spiders baixam as páginas com `requests` e as entregam ao Scrapy via requisições `data:` locais, mantendo o pipeline e a deduplicação inalterados.
 
 ### Dependências
 
@@ -119,7 +140,7 @@ Variáveis de ambiente opcionais:
 | `CRAWLER_LAT` / `CRAWLER_LNG` | `-30.0346` / `-51.2177` |
 | `FLASK_DEBUG` | desligado |
 
-**Observação:** no momento apenas ZAP Imóveis e QuintoAndar estão ativos; o endpoint do VivaReal deixou de responder.
+**Observação:** todos os 9 portais acima estão ativos. O dashboard mostra somente imóveis cujo `address.city` é `Porto Alegre` e descarta coordenadas fora da região metropolitana (placeholders usados por alguns portais quando o imóvel não tem geolocalização).
 
 ### Filtro por trajeto de ônibus
 

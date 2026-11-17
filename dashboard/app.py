@@ -29,6 +29,13 @@ REDIS_PORT = int(os.environ.get('REDIS_PORT', 6379))
 SOURCES = [
     ('zap', 'ZAP Imóveis', 'data/zap.json'),
     ('quinto_andar', 'QuintoAndar', 'data/quinto_andar.json'),
+    ('viva_real', 'VivaReal', 'data/viva_real.json'),
+    ('guarida', 'Guarida Imóveis', 'data/guarida.json'),
+    ('auxiliadora', 'Auxiliadora Predial', 'data/auxiliadora.json'),
+    ('creditoreal', 'Crédito Real', 'data/creditoreal.json'),
+    ('loft', 'Loft', 'data/loft.json'),
+    ('bridge', 'Bridge Imóveis', 'data/bridge.json'),
+    ('luagge', 'Luagge Imóveis', 'data/luagge.json'),
 ]
 
 app = Flask(__name__)
@@ -67,8 +74,22 @@ def _is_url(value):
     return isinstance(value, str) and value.startswith('http')
 
 
+CITY_SPAN = 1.5  # degrees around the configured center treated as valid coordinates
+
+
+def _in_city_bounds(lat, lng):
+    if lat is None or lng is None:
+        return False
+    return abs(lat - CITY_CENTER[0]) <= CITY_SPAN and abs(lng - CITY_CENTER[1]) <= CITY_SPAN
+
+
 def _base_listing(source, source_label, doc):
     address = doc.get('address') or {}
+    lat = _num(address.get('lat'))
+    lng = _num(address.get('lng') or address.get('lon'))
+    if not _in_city_bounds(lat, lng):
+        # Portals fall back to a country-wide placeholder when a listing has no geodata.
+        lat = lng = None
     details = doc.get('details') or {}
     text_details = doc.get('text_details') or {}
 
@@ -82,8 +103,8 @@ def _base_listing(source, source_label, doc):
         'street_number': address.get('street_number'),
         'zone': address.get('zone'),
         'city': address.get('city'),
-        'lat': _num(address.get('lat')),
-        'lng': _num(address.get('lng') or address.get('lon')),
+        'lat': lat,
+        'lng': lng,
         'area': _num(_first(details.get('area'))),
         'bedrooms': _num(_first(details.get('bedrooms'))),
         'bathrooms': _num(_first(details.get('bathrooms'))),
@@ -176,9 +197,46 @@ def _quinto_andar_listing(doc):
     return listing
 
 
+def _canonical_listing(source, source_label, doc):
+    listing = _base_listing(source, source_label, doc)
+
+    prices = doc.get('prices') or {}
+    total = _num(prices.get('total'))
+    if total is None:
+        total = sum(value for value in (
+            _num(prices.get('rent')), _num(prices.get('condominium')), _num(prices.get('iptu'))
+        ) if value) or None
+    listing.update({
+        'rent': _num(prices.get('rent')),
+        'condo': _num(prices.get('condominium')),
+        'iptu': _num(prices.get('iptu')),
+        'total': total,
+    })
+
+    media = doc.get('media') or {}
+    images = [url for url in (media.get('images') or []) if _is_url(url)]
+    listing['images'] = images
+    listing['image'] = images[0] if images else None
+
+    text_details = doc.get('text_details') or {}
+    listing['title'] = (
+        text_details.get('title')
+        or listing.get('property_type')
+        or 'Imóvel para alugar'
+    )
+    return listing
+
+
 NORMALIZERS = {
     'zap': _zap_listing,
     'quinto_andar': _quinto_andar_listing,
+    'viva_real': lambda doc: _canonical_listing('viva_real', 'VivaReal', doc),
+    'guarida': lambda doc: _canonical_listing('guarida', 'Guarida Imóveis', doc),
+    'auxiliadora': lambda doc: _canonical_listing('auxiliadora', 'Auxiliadora Predial', doc),
+    'creditoreal': lambda doc: _canonical_listing('creditoreal', 'Crédito Real', doc),
+    'loft': lambda doc: _canonical_listing('loft', 'Loft', doc),
+    'bridge': lambda doc: _canonical_listing('bridge', 'Bridge Imóveis', doc),
+    'luagge': lambda doc: _canonical_listing('luagge', 'Luagge Imóveis', doc),
 }
 
 
@@ -341,11 +399,27 @@ def crawl_status():
     return jsonify(crawl_snapshot())
 
 
-ALLOWED_IMAGE_HOSTS = ('zapimoveis.com.br', 'vivareal.com.br', 'quintoandar.com.br')
+ALLOWED_IMAGE_HOSTS = (
+    'zapimoveis.com.br', 'vivareal.com.br', 'vivareal.com', 'quintoandar.com.br',
+    'imoview.com.br', 'guarida.com.br', 'auxiliadorapredial.com.br',
+    'creditoreal.com.br', 'creditoreal.my.salesforce.com', 'storage.googleapis.com', 'loft.com.br',
+    'bridgeimoveis.com.br', 'vistahost.com.br', 'luagge.com.br',
+    'jetimgs.com', 'superadmin.ia.br',
+)
 IMAGE_REFERERS = {
     'zapimoveis': 'https://www.zapimoveis.com.br/',
     'vivareal': 'https://www.vivareal.com.br/',
     'quintoandar': 'https://www.quintoandar.com.br/',
+    'imoview': 'https://guarida.com.br/',
+    'guarida': 'https://guarida.com.br/',
+    'auxiliadorapredial': 'https://www.auxiliadorapredial.com.br/',
+    'googleapis': 'https://www.creditoreal.com.br/',
+    'creditoreal': 'https://www.creditoreal.com.br/',
+    'loft': 'https://loft.com.br/',
+    'vistahost': 'https://www.bridgeimoveis.com.br/',
+    'bridgeimoveis': 'https://www.bridgeimoveis.com.br/',
+    'jetimgs': 'https://luagge.com.br/',
+    'superadmin': 'https://luagge.com.br/',
 }
 
 

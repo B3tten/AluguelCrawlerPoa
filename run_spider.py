@@ -9,7 +9,13 @@ import redis
 keyword_to_params = {
     "vr": ("data/viva_real.json", "viva_real:start_urls"),
     "zap": ("data/zap.json", "zap:start_urls"),
-    "qa": ("data/quinto_andar.json", "quinto_andar:start_urls")
+    "qa": ("data/quinto_andar.json", "quinto_andar:start_urls"),
+    "guarida": ("data/guarida.json", "guarida:start_urls"),
+    "auxiliadora": ("data/auxiliadora.json", "auxiliadora:start_urls"),
+    "creditoreal": ("data/creditoreal.json", "creditoreal:start_urls"),
+    "loft": ("data/loft.json", "loft:start_urls"),
+    "bridge": ("data/bridge.json", "bridge:start_urls"),
+    "luagge": ("data/luagge.json", "luagge:start_urls"),
 }
 
 

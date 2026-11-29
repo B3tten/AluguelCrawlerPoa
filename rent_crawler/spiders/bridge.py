@@ -22,10 +22,12 @@ class BridgeSpider(SourceSpider):
         total_pages = int(payload.get('max_pages') or 4)
 
         for url in start_urls:
-            yield scrapy.Request(url, callback=self.parse_list, dont_filter=True)
-            for page in range(2, total_pages + 1):
-                page_url = url.replace('/busca/', f'/busca/pagina-numero/{page}/', 1)
-                yield scrapy.Request(page_url, callback=self.parse_list, dont_filter=True)
+            for page in range(1, total_pages + 1):
+                yield scrapy.Request(
+                    self._url_pagina(url, page),
+                    callback=self.parse_list,
+                    dont_filter=True,
+                )
 
     def parse_list(self, response):
         urls = []
@@ -40,11 +42,25 @@ class BridgeSpider(SourceSpider):
         for url in urls:
             yield scrapy.Request(url, callback=self.parse_detail, dont_filter=True)
 
+    def _url_pagina(self, url, page):
+        if page <= 1:
+            return url
+        atualizada = re.sub(
+            r'/busca/(alugar|comprar)',
+            rf'/busca/pagina-numero/{page}/\1',
+            url,
+            count=1,
+        )
+        if atualizada != url:
+            return atualizada
+        return url.replace('/busca/', f'/busca/pagina-numero/{page}/', 1)
+
     def parse_detail(self, response):
         html = response.text
-        rent = re.search(r'Valor do Aluguel</small>\s*R\$\s*([\d.,]+)', html)
+        aluguel = re.search(r'Valor do Aluguel</small>\s*R\$\s*([\d.,]+)', html)
+        venda = re.search(r'Valor d[ae] Venda</small>\s*R\$\s*([\d.,]+)', html)
+        rent = venda if getattr(self, 'negocio', 'aluguel') == 'venda' else aluguel
         if not rent:
-            # Sale listings also surface in some result pages; skip them.
             return
 
         coords = re.search(

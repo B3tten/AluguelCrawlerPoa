@@ -37,6 +37,8 @@ class PageCrawlParams:
 class PageCrawlSpider(RedisSpider, ABC):
 
     def make_request_from_data(self, data):
+        bruto = json.loads(data.decode(self.redis_encoding))
+        self.negocio = bruto.get('negocio') or 'aluguel'
         params = self._decode_data_from_redis(data)
         self.logger.info('Crawl params: %s', params)
         if params.is_api():

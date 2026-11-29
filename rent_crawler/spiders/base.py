@@ -16,6 +16,7 @@ class SourceSpider(RedisSpider):
     def make_request_from_data(self, data):
         payload = json.loads(data.decode(self.redis_encoding))
         self.payload = payload
+        self.negocio = payload.get('negocio') or 'aluguel'
         yield from self.build_requests(payload)
 
     def build_requests(self, payload):

@@ -61,6 +61,7 @@ class RentItemPipeline:
         try:
             item = dict(item)
             item["scrapped_at"] = datetime.datetime.utcnow()
+            item["negocio"] = getattr(spider, "negocio", None) or item.get("negocio") or "aluguel"
         except TypeError:
             spider.logger.warning(f"Failed to serialize item: {item}")
 

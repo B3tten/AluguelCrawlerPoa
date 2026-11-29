@@ -84,8 +84,11 @@ class CreditoRealSpider(SourceSpider):
 
     def parse(self, response, page):
         data = next_data(response)
+        page_props = data.get('props', {}).get('pageProps', {}) or {}
         rentals = (
-            data.get('props', {}).get('pageProps', {}).get('rentals', {})
+            page_props.get('rentals')
+            or page_props.get('sales')
+            or page_props.get('properties')
             or {}
         )
         results = rentals.get('results') or []
@@ -109,8 +112,9 @@ class CreditoRealSpider(SourceSpider):
             geo = geolocations.get(code) or {}
             neighbourhood = address.get('neighborhood')
 
+            caminho = 'vendas' if getattr(self, 'negocio', 'aluguel') == 'venda' else 'alugueis'
             detail_url = (
-                'https://www.creditoreal.com.br/alugueis/imovel/'
+                'https://www.creditoreal.com.br/' + caminho + '/imovel/'
                 '{type}-em-{neighbourhood}-porto-alegre-cod-{code}'
             ).format(
                 type=slugify(result.get('type') or 'imovel'),

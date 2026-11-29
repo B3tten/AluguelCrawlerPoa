@@ -3,50 +3,102 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RentCrawler · Aluguéis em {{ city }}</title>
+<title>Imóveis em {{ city }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
 <style>
   :root {
-    --bg: #f4f6f8;
+    --bg: #eef1f6;
     --card: #ffffff;
-    --ink: #101828;
-    --muted: #667085;
-    --line: #e4e7ec;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
     --accent: #0f766e;
-    --zap: #2563eb;
-    --qa: #db2777;
-    --vr: #7c3aed;
-    --radius: 14px;
+    --accent-soft: #f0fdfa;
+    --shadow: 0 10px 30px rgba(15, 23, 42, .06);
+    --radius: 18px;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    background: var(--bg);
+    background:
+      radial-gradient(1200px 420px at 10% -10%, rgba(15, 118, 110, .14), transparent 55%),
+      radial-gradient(900px 380px at 100% 0%, rgba(37, 99, 235, .1), transparent 50%),
+      var(--bg);
     color: var(--ink);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    font-family: "DM Sans", "Segoe UI", system-ui, sans-serif;
   }
   header {
-    background: linear-gradient(120deg, #0f766e, #115e59 60%, #134e4a);
-    color: #fff;
-    padding: 26px 28px 22px;
+    position: sticky;
+    top: 0;
+    z-index: 1200;
+    background: rgba(255, 255, 255, .86);
+    color: var(--ink);
+    padding: 16px 28px;
+    border-bottom: 1px solid rgba(226, 232, 240, .9);
+    backdrop-filter: blur(16px);
   }
-  .header-inner { max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
-  h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
-  .subtitle { margin: 6px 0 0; color: #ccfbf1; font-size: 14px; }
-  .header-stats { display: flex; gap: 22px; }
-  .stat b { display: block; font-size: 24px; line-height: 1; }
-  .stat span { font-size: 12px; color: #99f6e4; text-transform: uppercase; letter-spacing: .08em; }
+  .header-inner { max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+  .marca { display: flex; align-items: center; gap: 12px; }
+  .marca-icone {
+    width: 42px; height: 42px; border-radius: 14px;
+    display: grid; place-items: center;
+    background: linear-gradient(145deg, #0f766e, #115e59);
+    color: #fff; font-size: 20px;
+    box-shadow: 0 8px 18px rgba(15, 118, 110, .28);
+  }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -.03em; font-weight: 700; }
+  .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+  .header-stats { display: flex; gap: 8px; }
+  .stat {
+    background: #f8fafc; border: 1px solid var(--line); border-radius: 14px;
+    padding: 8px 14px; min-width: 84px;
+  }
+  .stat b { display: block; font-size: 20px; line-height: 1.1; letter-spacing: -.03em; }
+  .stat span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 
   .toolbar {
-    max-width: 1360px; margin: 18px auto 0; padding: 0 28px;
+    width: calc(100% - 56px); max-width: 1360px; margin: 18px auto 0; padding: 12px;
     display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    background: rgba(255, 255, 255, .92);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    position: sticky;
+    top: 78px;
+    z-index: 1100;
   }
+  .interruptor {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #f8fafc; border: 1px solid var(--line); border-radius: 999px;
+    padding: 5px 8px 5px 6px;
+  }
+  .interruptor .lado {
+    border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+    padding: 6px 8px; border-radius: 999px;
+  }
+  .interruptor .lado.ativo { color: var(--ink); }
+  .trilho {
+    width: 46px; height: 26px; border: 0; border-radius: 999px; padding: 3px;
+    background: #0f766e; cursor: pointer; position: relative;
+    transition: background .2s;
+  }
+  .trilho.venda { background: #1d4ed8; }
+  .trilho .botao {
+    display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .25);
+    transition: transform .2s;
+  }
+  .trilho.venda .botao { transform: translateX(20px); }
   .search {
     flex: 1 1 260px; min-width: 220px;
     display: flex; align-items: center; gap: 8px;
-    background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
+    background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px;
   }
   .search input { border: 0; outline: 0; font-size: 14px; width: 100%; background: transparent; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -137,14 +189,16 @@
 
   .map-wrap {
     background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-    padding: 10px; position: sticky; top: 12px;
+    padding: 10px; position: sticky; top: 168px;
+    box-shadow: var(--shadow);
   }
   #map { height: clamp(320px, 56vh, 620px); border-radius: 9px; }
   @media (max-width: 1040px) {
     #map { height: clamp(300px, 52vh, 460px); }
     .map-wrap { position: relative; top: auto; }
   }
-  .map-legend { display: flex; gap: 14px; padding: 8px 4px 2px; font-size: 12px; color: var(--muted); }
+  .map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 8px 4px 2px; font-size: 12px; color: var(--muted); }
+  .map-legend span { white-space: nowrap; flex: 0 0 auto; }
   .map-hint { margin-left: auto; }
   @media (max-width: 620px) { .map-hint { display: none; } }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
@@ -168,7 +222,7 @@
     .map-btn .btn-label { display: none; }
     .map-btn { padding: 7px 9px; }
     .area-chip { left: 10px; bottom: 10px; font-size: 11px; }
-    .toolbar { padding: 0 16px; }
+    .toolbar { width: calc(100% - 32px); }
     main { padding: 14px 16px 50px; }
     .status-bar { padding: 0 16px; }
   }
@@ -206,14 +260,16 @@
   .card {
     background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
     overflow: hidden; display: flex; flex-direction: column;
-    transition: transform .15s, box-shadow .15s;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    transition: transform .18s, box-shadow .18s;
   }
-  .card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(16, 24, 40, .09); }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 16px 36px rgba(15, 23, 42, .1); }
   .thumb {
-    position: relative; height: 168px; background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+    position: relative; height: 176px; background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
     cursor: pointer; overflow: hidden;
   }
-  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s; }
+  .card:hover .thumb img { transform: scale(1.04); }
   .badge-source {
     position: absolute; top: 10px; left: 10px; color: #fff; font-size: 11px; font-weight: 600;
     padding: 5px 9px; border-radius: 999px; letter-spacing: .02em; backdrop-filter: blur(3px);
@@ -269,7 +325,7 @@
   /* modal */
   .modal { position: fixed; inset: 0; background: rgba(16, 24, 40, .55); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 3000; }
   .modal.open { display: flex; }
-  .modal-box { background: #fff; border-radius: 16px; max-width: 860px; width: 100%; max-height: 92vh; overflow: auto; }
+  .modal-box { background: #fff; border-radius: 22px; max-width: 860px; width: 100%; max-height: 92vh; overflow: auto; box-shadow: 0 24px 80px rgba(15, 23, 42, .28); }
   .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; }
   .modal-head h2 { margin: 0; font-size: 16px; }
   .modal-close { border: 0; background: #f2f4f7; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 16px; }
@@ -283,9 +339,12 @@
 <body>
 <header>
   <div class="header-inner">
-    <div>
-      <h1>RentCrawler · Aluguéis em {{ city }}</h1>
-      <p class="subtitle">Dados coletados de 9 portais · atualizado a cada execução dos crawlers</p>
+    <div class="marca">
+      <span class="marca-icone">⌂</span>
+      <div>
+        <h1 id="titulo-principal">Alugar em {{ city }}</h1>
+        <p class="subtitle" id="subtitulo">9 portais · aluguel e compra no mesmo mapa</p>
+      </div>
     </div>
     <div class="header-stats">
       <div class="stat"><b id="stat-total">0</b><span>imóveis</span></div>
@@ -296,6 +355,13 @@
 </header>
 
 <div class="toolbar">
+  <div class="interruptor" id="interruptor">
+    <button type="button" class="lado ativo" data-negocio="aluguel">Alugar</button>
+    <button type="button" id="negocio-switch" class="trilho" role="switch" aria-checked="false" aria-label="Alternar entre alugar e comprar">
+      <span class="botao"></span>
+    </button>
+    <button type="button" class="lado" data-negocio="venda">Comprar</button>
+  </div>
   <div class="search">
     <span>🔍</span>
     <input id="q" type="search" placeholder="Buscar por bairro, rua, título ou código…">
@@ -378,6 +444,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
   const LISTINGS = {{ listings|tojson }};
+  const CITY = {{ city|tojson }};
   const CITY_CENTER = {{ city_center|tojson }};
   const NEWEST = {{ newest|tojson }};
   const BUS = {{ bus_routes|tojson }};
@@ -405,6 +472,7 @@
 
   const state = {
     q: '', source: '', bedrooms: '', maxPrice: maxTotal, sort: 'price-asc', bounds: null,
+    negocio: localStorage.getItem('crawler-negocio') === 'venda' ? 'venda' : 'aluguel',
     busLines: new Set(BUS_ROUTES.map(route => route.id)),
     busOnly: false,
     busRadius: 200,
@@ -630,6 +698,48 @@
     return parts.length ? parts.reduce((a, b) => a + b, 0) : null;
   }
 
+  function combinaNegocio(l) {
+    const negocio = l.negocio || 'aluguel';
+    if (negocio === 'ambos') return true;
+    return negocio === state.negocio;
+  }
+
+  function precoDe(l) {
+    if (state.negocio === 'venda') {
+      if (l.preco_venda != null) return l.preco_venda;
+      if ((l.negocio || 'aluguel') === 'venda') return totalOf(l);
+      return null;
+    }
+    return totalOf(l);
+  }
+
+  function sufixoPreco() {
+    return state.negocio === 'venda' ? '' : ' <small>/mês</small>';
+  }
+
+  function aplicarInterruptor() {
+    const venda = state.negocio === 'venda';
+    const trilho = document.getElementById('negocio-switch');
+    trilho.classList.toggle('venda', venda);
+    trilho.setAttribute('aria-checked', venda ? 'true' : 'false');
+    document.querySelectorAll('#interruptor .lado').forEach(botao => {
+      botao.classList.toggle('ativo', botao.dataset.negocio === state.negocio);
+    });
+    document.getElementById('titulo-principal').textContent = `${venda ? 'Comprar' : 'Alugar'} em ${CITY}`;
+    document.title = `${venda ? 'Comprar' : 'Alugar'} em ${CITY}`;
+    const sort = document.getElementById('sort');
+    sort.options[0].text = venda ? 'Menor preço' : 'Menor aluguel total';
+    sort.options[1].text = venda ? 'Maior preço' : 'Maior aluguel total';
+    localStorage.setItem('crawler-negocio', state.negocio);
+  }
+
+  function definirNegocio(negocio) {
+    state.negocio = negocio === 'venda' ? 'venda' : 'aluguel';
+    aplicarInterruptor();
+    ajustarFaixa(true);
+    render();
+  }
+
   function money(value) { return value == null ? '—' : brl.format(value); }
 
   function imgSrc(url) { return url ? '/img?u=' + encodeURIComponent(url) : ''; }
@@ -641,9 +751,10 @@
   function filtered() {
     const q = state.q.trim().toLowerCase();
     let list = LISTINGS.filter(l => {
+      if (!combinaNegocio(l)) return false;
       if (state.source && l.source !== state.source) return false;
       if (state.bedrooms && !((l.bedrooms || 0) >= Number(state.bedrooms))) return false;
-      const total = totalOf(l);
+      const total = precoDe(l);
       if (total != null && total > state.maxPrice) return false;
       if (state.bounds) {
         if (l.lat == null || l.lng == null) return false;
@@ -663,8 +774,8 @@
     });
 
     list.sort((a, b) => {
-      if (state.sort === 'price-asc') return (totalOf(a) ?? 1e9) - (totalOf(b) ?? 1e9);
-      if (state.sort === 'price-desc') return (totalOf(b) ?? -1) - (totalOf(a) ?? -1);
+      if (state.sort === 'price-asc') return (precoDe(a) ?? 1e9) - (precoDe(b) ?? 1e9);
+      if (state.sort === 'price-desc') return (precoDe(b) ?? -1) - (precoDe(a) ?? -1);
       if (state.sort === 'area-desc') return (b.area ?? -1) - (a.area ?? -1);
       return String(b.scrapped_at || '').localeCompare(String(a.scrapped_at || ''));
     });
@@ -682,12 +793,14 @@
   }
 
   function card(l) {
-    const total = totalOf(l);
-    const breakdown = [
-      l.rent != null ? `Aluguel ${money(l.rent)}` : null,
-      l.condo ? `Cond. ${money(l.condo)}` : null,
-      l.iptu ? `IPTU ${money(l.iptu)}` : null,
-    ].filter(Boolean).join(' · ');
+    const total = precoDe(l);
+    const breakdown = state.negocio === 'venda'
+      ? (total != null ? 'Preço de venda' : 'Valor não informado')
+      : [
+        l.rent != null ? `Aluguel ${money(l.rent)}` : null,
+        l.condo ? `Cond. ${money(l.condo)}` : null,
+        l.iptu ? `IPTU ${money(l.iptu)}` : null,
+      ].filter(Boolean).join(' · ');
 
     const addressLine = [
       [l.street, l.street_number].filter(Boolean).join(', '),
@@ -718,10 +831,10 @@
         </div>
         <div class="card-body">
           <div>
-            <div class="price">${money(total)} <small>/mês</small></div>
+            <div class="price">${money(total)}${sufixoPreco()}</div>
             <div class="price-breakdown">${esc(breakdown || 'Valores não informados')}</div>
           </div>
-          <h3>${esc(l.title || 'Imóvel para alugar')}</h3>
+          <h3>${esc(l.title || (state.negocio === 'venda' ? 'Imóvel à venda' : 'Imóvel para alugar'))}</h3>
           <div class="addr">${esc(addressLine || 'Endereço não informado')}</div>
           <div class="facts">${facts}</div>
           ${busBadge(l)}
@@ -744,7 +857,7 @@
       ${image}
       <b>${esc(l.title || 'Imóvel')}</b>
       <div style="color:#667085">${esc([l.neighbourhood, l.zone].filter(Boolean).join(' · '))}</div>
-      <div class="mp-price">${money(totalOf(l))} /mês</div>
+      <div class="mp-price">${money(precoDe(l))}${state.negocio === 'venda' ? '' : ' /mês'}</div>
       <a href="${esc(l.url || '#')}" target="_blank" rel="noopener">Abrir no portal ↗</a>
     </div>`;
   }
@@ -831,7 +944,7 @@
         fillColor: SOURCE_COLORS[l.source] || '#0f766e', fillOpacity: 1,
       });
 
-      marker.bindTooltip(money(totalOf(l)), { direction: 'top', offset: [0, -7], opacity: 0.95 });
+      marker.bindTooltip(money(precoDe(l)), { direction: 'top', offset: [0, -7], opacity: 0.95 });
       marker.bindPopup(popupHtml(l), { maxWidth: 280, minWidth: 220 });
       marker.on('click', () => {
         highlightCard(key);
@@ -862,8 +975,14 @@
     const list = filtered();
     document.getElementById('grid').innerHTML = list.length
       ? list.map(card).join('')
-      : '<div class="empty">Nenhum imóvel corresponde aos filtros.</div>';
+      : `<div class="empty">${state.negocio === 'venda'
+          ? 'Nenhum imóvel à venda com esses filtros. Use Buscar atualizações para coletar anúncios de compra.'
+          : 'Nenhum imóvel para alugar corresponde aos filtros.'}</div>`;
     document.getElementById('count').textContent = list.length;
+    const doModo = LISTINGS.filter(combinaNegocio);
+    document.getElementById('stat-total').textContent = doModo.length;
+    document.getElementById('stat-sources').textContent = new Set(doModo.map(l => l.source)).size;
+    document.getElementById('stat-map').textContent = doModo.filter(l => l.lat != null && l.lng != null).length;
     renderMap(list, options.fit !== false);
   }
 
@@ -953,13 +1072,25 @@
   document.getElementById('sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
   const range = document.getElementById('max-price');
   const rangeLabel = document.getElementById('max-price-label');
+  function tetoDoModo() {
+    const valores = LISTINGS.filter(combinaNegocio).map(precoDe).filter(v => v != null && v > 0);
+    return valores.length ? Math.ceil(Math.max(...valores) / 100) * 100 : 100;
+  }
+  function ajustarFaixa(reset) {
+    const teto = tetoDoModo();
+    range.max = teto;
+    if (reset || Number(range.value) > teto) {
+      range.value = teto;
+      state.maxPrice = teto;
+    }
+    rangeLabel.textContent = money(state.maxPrice);
+  }
   function updateRange() {
     state.maxPrice = Number(range.value);
     rangeLabel.textContent = money(state.maxPrice);
     render();
   }
   range.addEventListener('input', updateRange);
-  rangeLabel.textContent = money(state.maxPrice);
 
   const chipsBox = document.getElementById('source-chips');
   const sources = [...new Set(LISTINGS.map(l => l.source))];
@@ -977,10 +1108,6 @@
     state.source = chip.dataset.source;
     render();
   });
-
-  document.getElementById('stat-total').textContent = LISTINGS.length;
-  document.getElementById('stat-sources').textContent = sources.length;
-  document.getElementById('stat-map').textContent = LISTINGS.filter(l => l.lat != null && l.lng != null).length;
 
   // ------------------------------------------------ real-time updates ----
   const refreshBtn = document.getElementById('refresh');
@@ -1042,7 +1169,11 @@
     refreshBtn.classList.add('loading');
     setStatus('Disparando os crawlers…', false);
     try {
-      const res = await fetch('/api/crawl', { method: 'POST' });
+      const res = await fetch('/api/crawl', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ negocio: state.negocio }),
+      });
       if (res.status === 409) {
         setStatus('Uma busca já está em andamento…', false);
       }
@@ -1054,6 +1185,19 @@
     }
   });
 
+  document.getElementById('interruptor').addEventListener('click', event => {
+    const lado = event.target.closest('[data-negocio]');
+    if (lado) {
+      definirNegocio(lado.dataset.negocio);
+      return;
+    }
+    if (event.target.closest('#negocio-switch')) {
+      definirNegocio(state.negocio === 'venda' ? 'aluguel' : 'venda');
+    }
+  });
+
+  aplicarInterruptor();
+  ajustarFaixa(true);
   render();
   pollStatus(true);
 
@@ -1065,7 +1209,7 @@
       ? l.images.map(src => `<img src="${esc(imgSrc(src))}" onerror="this.remove()">`).join('')
       : '<p style="color:#667085">Sem fotos disponíveis.</p>';
     document.getElementById('modal-info').innerHTML = `
-      <p><b>${money(totalOf(l))}</b> /mês ${l.rent != null ? `· aluguel ${money(l.rent)}` : ''}
+      <p><b>${money(precoDe(l))}</b>${state.negocio === 'venda' ? '' : ' /mês'} ${state.negocio === 'venda' ? '' : (l.rent != null ? `· aluguel ${money(l.rent)}` : '')}
       ${l.condo ? `· condomínio ${money(l.condo)}` : ''} ${l.iptu ? `· IPTU ${money(l.iptu)}` : ''}</p>
       <p>${esc([l.street, l.street_number, l.neighbourhood, l.zone, l.city].filter(Boolean).join(' · '))}</p>
       <p>${esc([l.area ? Math.round(l.area) + ' m²' : null, l.bedrooms ? l.bedrooms + ' quartos' : null,

@@ -66,7 +66,9 @@ class LoftSpider(SourceSpider):
 
         for entry in results:
             listing = entry.get('listing') or {}
-            if listing.get('transactionType') not in ('FOR_RENT', 'FOR_SALE_OR_RENT'):
+            venda = getattr(self, 'negocio', 'aluguel') == 'venda'
+            tipos = ('FOR_SALE', 'FOR_SALE_OR_RENT') if venda else ('FOR_RENT', 'FOR_SALE_OR_RENT')
+            if listing.get('transactionType') not in tipos:
                 continue
             listing_id = listing.get('id')
             if not listing_id:
@@ -74,11 +76,15 @@ class LoftSpider(SourceSpider):
 
             address = listing.get('address') or {}
             geo = listing.get('_geoloc') or {}
-            rent = listing.get('rentalPrice')
-            expenses = listing.get('monthlyExpenses') or 0
             condo = listing.get('complexFee')
             iptu = listing.get('propertyTax')
-            total = (rent or 0) + expenses if rent else None
+            if venda:
+                rent = listing.get('salePrice') or listing.get('price')
+                total = rent
+            else:
+                rent = listing.get('rentalPrice')
+                expenses = listing.get('monthlyExpenses') or 0
+                total = (rent or 0) + expenses if rent else None
 
             photos = [
                 f'https://content.loft.com.br/homes/{listing_id}/desktop_{photo}'

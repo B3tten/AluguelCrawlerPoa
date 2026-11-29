@@ -245,13 +245,64 @@ def _in_target_city(doc):
     return city == CITY.strip().lower()
 
 
+def _negocio_e_preco(doc, listing):
+    explicito = doc.get('negocio')
+    prices = doc.get('prices')
+    text = doc.get('text_details') or {}
+
+    if isinstance(prices, list):
+        venda = next((p for p in prices if 'SALE' in str(p.get('type') or '').upper()), None)
+        aluguel = next((p for p in prices if 'RENT' in str(p.get('type') or '').upper()), None)
+        preco_venda = _num((venda or {}).get('rent')) if venda else None
+        if venda and aluguel:
+            return 'ambos', preco_venda
+        if venda and not aluguel:
+            return 'venda', preco_venda or listing.get('total')
+        return explicito or 'aluguel', preco_venda
+
+    preco_venda = None
+    if isinstance(prices, dict):
+        preco_venda = _num(prices.get('sale') or prices.get('sale_price'))
+
+    for_sale = bool(text.get('for_sale'))
+    for_rent = text.get('for_rent')
+    if for_sale and for_rent:
+        return 'ambos', preco_venda
+    if for_sale and not for_rent:
+        return 'venda', preco_venda or listing.get('total')
+    if explicito == 'venda':
+        return 'venda', preco_venda or listing.get('total') or listing.get('rent')
+    return 'aluguel', preco_venda
+
+
+def _marcar_negocio(listing, doc):
+    negocio, preco_venda = _negocio_e_preco(doc, listing)
+    listing['negocio'] = negocio
+    listing['preco_venda'] = preco_venda
+    if negocio == 'venda':
+        listing['preco_venda'] = preco_venda or listing.get('total') or listing.get('rent')
+        listing['rent'] = None
+        listing['total'] = listing['preco_venda']
+    return listing
+
+
+def _mongo_disponivel():
+    try:
+        client.admin.command('ping')
+        return True
+    except Exception:
+        return False
+
+
 def load_listings():
+    if not _mongo_disponivel():
+        return []
     listings = []
     for source, label, _ in SOURCES:
         collection = client[MONGO_DATABASE][source]
         for doc in collection.find({}):
             if _in_target_city(doc):
-                listings.append(NORMALIZERS[source](doc))
+                listings.append(_marcar_negocio(NORMALIZERS[source](doc), doc))
 
     listings.sort(key=lambda item: (item.get('total') or 10 ** 9))
     return listings
@@ -259,6 +310,8 @@ def load_listings():
 
 def city_counts():
     counts = {}
+    if not _mongo_disponivel():
+        return {source: 0 for source, _, _ in SOURCES}
     for source, _, _ in SOURCES:
         collection = client[MONGO_DATABASE][source]
         counts[source] = sum(1 for doc in collection.find({}, {'address': 1}) if _in_target_city(doc))
@@ -266,11 +319,58 @@ def city_counts():
 
 
 # ------------------------------------------------------------------ crawls ---
-def _seed_start_urls(redis_client, spider, data_file, key):
+def _trocar_texto(texto):
+    pares = (
+        ('business=RENTAL', 'business=SALE'),
+        ('"business_context": "RENT"', '"business_context": "SALE"'),
+        ('relevance_rent', 'relevance_sale'),
+        ('/alugueis/', '/vendas/'),
+        ('/aluguel/', '/venda/'),
+        ('/aluguel', '/venda'),
+        ('/alugar/', '/comprar/'),
+        ('/alugar', '/comprar'),
+    )
+    for antigo, novo in pares:
+        texto = texto.replace(antigo, novo)
+    return texto
+
+
+def aplicar_negocio(payload, negocio):
+    negocio = 'venda' if negocio == 'venda' else 'aluguel'
+    payload['negocio'] = negocio
+    if negocio == 'aluguel':
+        return payload
+
+    if isinstance(payload.get('start_urls'), list):
+        payload['start_urls'] = [_trocar_texto(url) for url in payload['start_urls']]
+
+    data = payload.get('data')
+    if isinstance(data, dict):
+        if isinstance(data.get('url'), str):
+            data['url'] = _trocar_texto(data['url'])
+        if isinstance(data.get('body'), str):
+            data['body'] = _trocar_texto(data['body'])
+
+    api = payload.get('api')
+    if isinstance(api, dict):
+        if isinstance(api.get('referer'), str):
+            api['referer'] = _trocar_texto(api['referer'])
+        if isinstance(api.get('url'), str):
+            api['url'] = _trocar_texto(api['url'])
+        body = api.get('body')
+        if isinstance(body, dict) and body.get('negocio') in ('alugar', 'aluguel'):
+            body['negocio'] = 'comprar'
+        elif isinstance(body, str):
+            api['body'] = _trocar_texto(body)
+    return payload
+
+
+def _seed_start_urls(redis_client, spider, data_file, key, negocio):
     for stale_key in (f'{spider}:dupefilter', f'{spider}:requests', key):
         redis_client.delete(stale_key)
 
     payload = json.loads((BASE_DIR / data_file).read_text(encoding='utf-8'))
+    payload = aplicar_negocio(payload, negocio)
     redis_client.rpush(key, json.dumps(payload))
 
 
@@ -282,14 +382,16 @@ def _items_saved(output):
 def _run_crawl():
     redis_client = redis_lib.Redis(host=REDIS_HOST, port=REDIS_PORT, db=0)
     results = {}
+    negocio = CRAWL_STATE.get('negocio') or 'aluguel'
+    rotulo = 'compra' if negocio == 'venda' else 'aluguel'
 
     try:
         for spider, label, data_file in SOURCES:
             CRAWL_STATE.update({
                 'spider': spider,
-                'message': f'Coletando novos anúncios no {label}…',
+                'message': f'Coletando anúncios de {rotulo} no {label}…',
             })
-            _seed_start_urls(redis_client, spider, data_file, f'{spider}:start_urls')
+            _seed_start_urls(redis_client, spider, data_file, f'{spider}:start_urls', negocio)
 
             process = subprocess.run(
                 [
@@ -381,8 +483,12 @@ def start_crawl():
         if CRAWL_STATE['running']:
             return jsonify({'started': False, 'error': 'Uma busca já está em andamento.'}), 409
 
+        corpo = request.get_json(silent=True) or {}
+        negocio = corpo.get('negocio') if corpo.get('negocio') in ('aluguel', 'venda') else 'aluguel'
+
         CRAWL_STATE.update({
             'running': True,
+            'negocio': negocio,
             'message': 'Iniciando busca…',
             'started_at': datetime.now().isoformat(timespec='seconds'),
             'finished_at': None,
